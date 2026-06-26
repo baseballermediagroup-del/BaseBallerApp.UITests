@@ -65,6 +65,18 @@ public sealed class TeamFeaturesSmokeTests : SmokeTestBase, IClassFixture<UiTest
         }
     }
 
+    private void TapUpperCenterByAccessibilityId(string automationId)
+    {
+        var element = _session.Driver.FindElement(MobileBy.AccessibilityId(automationId));
+        var location = element.Location;
+        var size = element.Size;
+        _session.Driver.ExecuteScript("mobile: tap", new Dictionary<string, object>
+        {
+            ["x"] = location.X + size.Width / 2,
+            ["y"] = location.Y + Math.Max(1, size.Height / 3)
+        });
+    }
+
     // -- Tests -----------------------------------------------------------------
 
     [Fact]
@@ -138,7 +150,7 @@ public sealed class TeamFeaturesSmokeTests : SmokeTestBase, IClassFixture<UiTest
         bool navigated = false;
         if (_session.Driver.FindElements(MobileBy.AccessibilityId("TeamProfile_CoopersTownIcon")).Count > 0)
         {
-            _session.WaitForAccessibilityId("TeamProfile_CoopersTownIcon", 10).Click();
+            TapUpperCenterByAccessibilityId("TeamProfile_CoopersTownIcon");
             navigated = true;
         }
         else

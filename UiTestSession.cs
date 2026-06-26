@@ -25,7 +25,10 @@ public sealed class UiTestSession : IAsyncLifetime
         options.PlatformName = _settings.PlatformName;
         options.AutomationName = _settings.AutomationName;
         options.DeviceName = _settings.DeviceName;
-        options.PlatformVersion = _settings.PlatformVersion;
+        if (!string.IsNullOrWhiteSpace(_settings.PlatformVersion))
+        {
+            options.PlatformVersion = _settings.PlatformVersion;
+        }
         options.AddAdditionalAppiumOption("newCommandTimeout", (int)_settings.NewCommandTimeout.TotalSeconds);
 
         if (!string.IsNullOrWhiteSpace(_settings.Udid))
@@ -35,14 +38,14 @@ public sealed class UiTestSession : IAsyncLifetime
 
         if (!string.IsNullOrWhiteSpace(_settings.AppPath))
         {
-            options.AddAdditionalAppiumOption("app", _settings.AppPath);
+            options.App = _settings.AppPath;
         }
         else
         {
             options.AddAdditionalAppiumOption("bundleId", _settings.BundleId);
         }
 
-        options.AddAdditionalAppiumOption("autoAcceptAlerts", true);
+        options.AddAdditionalAppiumOption("autoAcceptAlerts", false);
         options.AddAdditionalAppiumOption("autoDismissAlerts", false);
         options.AddAdditionalAppiumOption("showXcodeLog", _settings.ShowXcodeLog);
         options.AddAdditionalAppiumOption("useNewWDA", _settings.UseNewWda);
@@ -77,11 +80,28 @@ public sealed class UiTestSession : IAsyncLifetime
     public IWebElement WaitForAccessibilityId(string accessibilityId, int seconds = 30)
     {
         var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(seconds));
-        return wait.Until(driver =>
+        wait.IgnoreExceptionTypes(
+            typeof(NoSuchElementException),
+            typeof(StaleElementReferenceException),
+            typeof(WebDriverException));
+
+        WebDriverException? lastDriverError = null;
+        var element = wait.Until(driver =>
         {
-            var element = driver.FindElement(MobileBy.AccessibilityId(accessibilityId));
-            return element.Displayed ? element : null;
-        })!;
+            try
+            {
+                var foundElement = driver.FindElement(MobileBy.AccessibilityId(accessibilityId));
+                return foundElement.Displayed ? foundElement : null;
+            }
+            catch (WebDriverException ex)
+            {
+                lastDriverError = ex;
+                return null;
+            }
+        });
+
+        return element ?? throw new WebDriverTimeoutException(
+            $"Timed out waiting for accessibility id '{accessibilityId}'. Last WebDriver error: {lastDriverError?.Message}");
     }
 
     public bool IsAccessibilityIdVisible(string accessibilityId)
@@ -176,7 +196,16 @@ public sealed class UiTestSession : IAsyncLifetime
                 Thread.Sleep(250);
             }
 
-            var refreshedElement = WaitForAccessibilityId(accessibilityId, 5);
+            IWebElement refreshedElement;
+            try
+            {
+                refreshedElement = WaitForAccessibilityId(accessibilityId, 5);
+            }
+            catch (WebDriverTimeoutException)
+            {
+                return element;
+            }
+
             var currentValue = refreshedElement.GetAttribute("value") ?? string.Empty;
             if (currentValue.Contains(value, StringComparison.OrdinalIgnoreCase))
             {
@@ -203,6 +232,48 @@ public sealed class UiTestSession : IAsyncLifetime
 
         throw new InvalidOperationException(
             $"Could not enter '{value}' into field '{accessibilityId}'.\n{DumpVisibleElements()}");
+    }
+
+    public IWebElement EnterTextInSearchBar(string accessibilityId, string value)
+    {
+        TryScrollToAccessibilityId(accessibilityId, 2);
+        var container = WaitForAccessibilityId(accessibilityId);
+        var searchField = container
+            .FindElements(MobileBy.ClassName("XCUIElementTypeSearchField"))
+            .FirstOrDefault(element =>
+            {
+                try { return element.Displayed; }
+                catch { return false; }
+            });
+
+        searchField ??= Driver
+            .FindElements(MobileBy.ClassName("XCUIElementTypeSearchField"))
+            .FirstOrDefault(element =>
+            {
+                try { return element.Displayed; }
+                catch { return false; }
+            });
+
+        if (searchField == null)
+        {
+            throw new InvalidOperationException(
+                $"Search field inside '{accessibilityId}' was not found.\n{DumpVisibleElements()}");
+        }
+
+        searchField.Click();
+        searchField.Clear();
+        searchField.SendKeys(value);
+        Thread.Sleep(300);
+
+        var currentValue = searchField.GetAttribute("value") ?? string.Empty;
+        if (!currentValue.Equals(value, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Expected search value '{value}' but found '{currentValue}'.\n{DumpVisibleElements()}");
+        }
+
+        CloseSoftKeyboard();
+        return searchField;
     }
 
     private bool TrySetElementValue(IWebElement element, string value)
@@ -298,8 +369,25 @@ public sealed class UiTestSession : IAsyncLifetime
         }
         catch { }
 
-        Driver.ActivateApp(_settings.BundleId);
-        Thread.Sleep(2500);
+        Exception? lastActivateError = null;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                Driver.ActivateApp(_settings.BundleId);
+                Thread.Sleep(2500);
+                return;
+            }
+            catch (Exception ex)
+            {
+                lastActivateError = ex;
+                Thread.Sleep(1000);
+            }
+        }
+
+        throw new WebDriverException(
+            $"Unable to activate app '{_settings.BundleId}' after 3 attempts. This indicates the Appium/WDA session is not healthy, not an app assertion failure.",
+            lastActivateError);
     }
 
     public bool SelectRegistrationAccountType(string accountType)
@@ -447,6 +535,18 @@ public sealed class UiTestSession : IAsyncLifetime
         catch { }
 
         return false;
+    }
+
+    public bool IsAccessibilityIdPresent(string accessibilityId)
+    {
+        try
+        {
+            return Driver.FindElements(MobileBy.AccessibilityId(accessibilityId)).Count > 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private bool IsPickerWheelVisible()
@@ -1325,7 +1425,22 @@ public sealed class UiTestSession : IAsyncLifetime
     {
         try
         {
-            Driver.SwitchTo().Alert().Accept();
+            var alert = Driver.SwitchTo().Alert();
+            var text = alert.Text ?? string.Empty;
+            var isOptionalDeviceFeature =
+                text.Contains("biometric", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("Face ID", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("Touch ID", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("Push Notifications", StringComparison.OrdinalIgnoreCase);
+
+            if (isOptionalDeviceFeature)
+            {
+                alert.Dismiss();
+            }
+            else
+            {
+                alert.Accept();
+            }
             return;
         }
         catch { }
@@ -1421,7 +1536,8 @@ public sealed class UiTestSession : IAsyncLifetime
     {
         try
         {
-            var xpath = $"//*[contains(@label,'{text}') or contains(@name,'{text}') or contains(@value,'{text}') or contains(normalize-space(text()),'{text}')]";
+            var xpathText = ToXPathLiteral(text);
+            var xpath = $"//*[contains(@label,{xpathText}) or contains(@name,{xpathText}) or contains(@value,{xpathText}) or contains(normalize-space(text()),{xpathText})]";
             return Driver.FindElements(By.XPath(xpath))
                 .Any(e =>
                 {
@@ -1433,6 +1549,23 @@ public sealed class UiTestSession : IAsyncLifetime
         {
             return false;
         }
+    }
+
+    private static string ToXPathLiteral(string value)
+    {
+        if (!value.Contains('\''))
+        {
+            return $"'{value}'";
+        }
+
+        if (!value.Contains('"'))
+        {
+            return $"\"{value}\"";
+        }
+
+        return "concat(" +
+               string.Join(", \"'\", ", value.Split('\'').Select(part => $"'{part}'")) +
+               ")";
     }
 
     public bool WaitForVisibleTextContaining(string text, int seconds = 20)

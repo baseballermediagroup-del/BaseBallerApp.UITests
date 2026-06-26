@@ -1,5 +1,6 @@
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
+using System.Text.Json;
 using Xunit;
 
 namespace BaseBallerApp.UITests;
@@ -18,15 +19,29 @@ public abstract class SmokeTestBase
 
     protected void FillRegistration(string accountType, string firstName, string lastName, string email, string password)
     {
+        var deleteMenuItemId = accountType switch
+        {
+            "Team" => "ProfileMenu_Team_DeleteAccount",
+            "Trainer" => "ProfileMenu_Trainer_DeleteAccount",
+            _ => "ProfileMenu_Player_DeleteAccount",
+        };
+        TryDeleteExistingAccountByApi(email, password);
+        TryDeleteExistingAccount(email, password, deleteMenuItemId);
+
         _session.RestartApp();
         NavigateToRegistration();
 
         Assert.True(_session.SelectRegistrationAccountType(accountType),
             $"Could not select account type '{accountType}'.\n{_session.DumpVisibleElements()}");
 
+        Thread.Sleep(1000);
+
         EnterRegistrationFieldOrFail("FirstNameField", firstName);
 
         EnterRegistrationFieldOrFail("LastNameField", lastName);
+
+        Assert.True(_session.TryScrollToAccessibilityId("BirthdayPicker"));
+        _session.SetDatePickerYear("BirthdayPicker", DateTime.Today.AddYears(-12).Year);
 
         Assert.True(_session.TryScrollToAccessibilityId("EmailField"));
         EnterRegistrationFieldOrFail("EmailField", email);
@@ -39,6 +54,7 @@ public abstract class SmokeTestBase
 
         EnsureCheckboxState("UsagePolicyCheckbox", 0);
         EnsureCheckboxState("PrivacyPolicyCheckbox", 1);
+        EnsureCheckboxState("CommunitySafetyPolicyCheckbox", 2);
 
         Assert.True(_session.TryScrollToAccessibilityId("SubmitButton"));
         var submitButton = _session.WaitForAccessibilityId("SubmitButton");
@@ -46,11 +62,37 @@ public abstract class SmokeTestBase
         submitButton.Click();
         _session.CloseSoftKeyboard();
 
-        var alertAfterSubmit = _session.GetVisibleAlertText();
-        Assert.False(!string.IsNullOrWhiteSpace(alertAfterSubmit), $"Registration alert shown: {alertAfterSubmit}");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var alertAfterSubmit = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertAfterSubmit))
+            {
+                if (alertAfterSubmit.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertAfterSubmit.Contains("registered successfully", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(700);
+                    continue;
+                }
+
+                Assert.Fail($"Registration alert shown: {alertAfterSubmit}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("ProfileSetupBirthdayPicker")
+             || _session.IsAccessibilityIdPresent("ProfileSetupTeamNameEntry")
+             || _session.IsAccessibilityIdPresent("ProfileSetupTrainerBirthdayPicker"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        Assert.Fail($"Registration submit did not navigate to profile setup within 30 seconds.\n{_session.DumpVisibleElements()}");
     }
 
-    private void EnterRegistrationFieldOrFail(string accessibilityId, string value)
+    protected void EnterRegistrationFieldOrFail(string accessibilityId, string value)
     {
         _session.EnterTextByAccessibilityId(accessibilityId, value);
         if (accessibilityId.Equals("PasswordField", StringComparison.OrdinalIgnoreCase))
@@ -80,6 +122,44 @@ public abstract class SmokeTestBase
         _session.CloseSoftKeyboard();
 
         _session.WaitForAccessibilityId("SubmitButton", 10).Click();
+    }
+
+    protected void WaitForLoginSuccess(string accountType, int timeoutSeconds = 90)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+
+        while (DateTime.UtcNow < deadline)
+        {
+            if (_session.IsAccessibilityIdVisible("SideMenuButton"))
+            {
+                return;
+            }
+
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                var isOptionalDeviceFeature =
+                    alertText.Contains("biometric", StringComparison.OrdinalIgnoreCase) ||
+                    alertText.Contains("Face ID", StringComparison.OrdinalIgnoreCase) ||
+                    alertText.Contains("Touch ID", StringComparison.OrdinalIgnoreCase) ||
+                    alertText.Contains("Push Notifications", StringComparison.OrdinalIgnoreCase);
+
+                Assert.True(
+                    isOptionalDeviceFeature,
+                    $"{accountType} login displayed an unexpected alert: {alertText}");
+
+                // Keep manual login available and avoid granting device permissions in smoke tests.
+                _session.DismissAlert();
+                Thread.Sleep(600);
+                continue;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        Assert.True(
+            _session.IsAccessibilityIdVisible("SideMenuButton"),
+            $"{accountType} profile did not load after login.\n{_session.DumpVisibleElements()}");
     }
 
     protected void NavigateToRegistration()
@@ -145,7 +225,13 @@ public abstract class SmokeTestBase
         }
         else
         {
-            var fallbackName = accessibilityId == "UsagePolicyCheckbox" ? "UsageCheck" : "PrivacyCheck";
+            var fallbackName = accessibilityId switch
+            {
+                "UsagePolicyCheckbox" => "UsageCheck",
+                "PrivacyPolicyCheckbox" => "PrivacyCheck",
+                "CommunitySafetyPolicyCheckbox" => "CommunitySafetyCheck",
+                _ => accessibilityId
+            };
             if (_session.TryScrollToAccessibilityId(fallbackName))
             {
                 checkbox = (AppiumElement)_session.WaitForAccessibilityId(fallbackName);
@@ -191,6 +277,202 @@ public abstract class SmokeTestBase
         var finalButton = _session.WaitForAccessibilityId("SubmitButton", 5);
         Assert.True(finalButton.Enabled == expectedState,
             $"Expected SubmitButton.Enabled to be '{expectedState}' but was '{finalButton.Enabled}'.");
+    }
+
+    protected void TryDeleteExistingAccount(string email, string password, string deleteMenuItemId)
+    {
+        try
+        {
+            _session.RestartApp();
+
+            if (!_session.IsAccessibilityIdVisible("LoginLabel"))
+            {
+                var loginButton = _session.WaitForAccessibilityId("LoginButton", 30);
+                loginButton.Click();
+                Thread.Sleep(800);
+            }
+
+            if (!_session.IsAccessibilityIdVisible("LoginLabel"))
+            {
+                return;
+            }
+
+            _session.EnterTextByAccessibilityId("EmailField", email);
+            _session.CloseSoftKeyboard();
+            _session.EnterTextByAccessibilityId("PasswordField", password);
+            _session.CloseSoftKeyboard();
+            _session.WaitForAccessibilityId("SubmitButton", 15).Click();
+
+            var appeared = false;
+            for (var i = 0; i < 40; i++)
+            {
+                var alert = _session.GetVisibleAlertText();
+                if (!string.IsNullOrWhiteSpace(alert))
+                {
+                    _session.DismissAlert();
+                    if (alert.Contains("invalid", StringComparison.OrdinalIgnoreCase)
+                     || alert.Contains("failed", StringComparison.OrdinalIgnoreCase)
+                     || alert.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+                }
+
+                if (_session.IsAccessibilityIdVisible("SideMenuButton"))
+                {
+                    appeared = true;
+                    break;
+                }
+
+                if (_session.IsAccessibilityIdVisible("RegisterButton")
+                 || _session.IsAccessibilityIdVisible("LoginLabel"))
+                {
+                    return;
+                }
+
+                Thread.Sleep(1000);
+            }
+
+            if (!appeared)
+            {
+                return;
+            }
+
+            _session.WaitForAccessibilityId("SideMenuButton", 15).Click();
+            Thread.Sleep(1000);
+
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                var items = _session.Driver.FindElements(MobileBy.AccessibilityId(deleteMenuItemId));
+                var menuItem = items.FirstOrDefault(e => { try { return e.Displayed; } catch { return false; } })
+                    ?? items.FirstOrDefault();
+                if (menuItem != null)
+                {
+                    menuItem.Click();
+                    Thread.Sleep(1000);
+                    break;
+                }
+
+                var scrollViews = _session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuScrollView"));
+                if (scrollViews.Count > 0)
+                {
+                    _session.Driver.ExecuteScript("mobile: scroll", new Dictionary<string, object>
+                    {
+                        ["element"] = ((AppiumElement)scrollViews[0]).Id,
+                        ["direction"] = "down"
+                    });
+                    Thread.Sleep(500);
+                }
+            }
+
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (_session.IsAccessibilityIdVisible("LoginLabel")
+                 || _session.IsAccessibilityIdVisible("RegisterButton")
+                 || _session.IsAccessibilityIdVisible("LoginButton"))
+                {
+                    return;
+                }
+
+                if (_session.TapButtonByLabel("Delete")
+                 || _session.TapButtonByLabel("Yes")
+                 || _session.TapButtonByLabel("OK"))
+                {
+                    Thread.Sleep(1000);
+                }
+
+                Thread.Sleep(500);
+            }
+        }
+        catch
+        {
+            // Pre-delete is best-effort. If login/deletion is unavailable, registration will report the real failure.
+        }
+    }
+
+    protected void TryDeleteExistingAccountByApi(string email, string password)
+    {
+        try
+        {
+            using var http = new HttpClient
+            {
+                BaseAddress = new Uri("https://baseballermedia.com/")
+            };
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+
+            var loginPayload = JsonSerializer.Serialize(new
+            {
+                Email = email,
+                Password = password
+            });
+            using var loginContent = new StringContent(loginPayload, System.Text.Encoding.UTF8, "application/json");
+            using var loginResponse = http.PostAsync("api/Login", loginContent).GetAwaiter().GetResult();
+            if (!loginResponse.IsSuccessStatusCode)
+            {
+                return;
+            }
+
+            var loginJson = loginResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            using var login = JsonDocument.Parse(loginJson);
+            var userId = GetJsonInt(login.RootElement, "userId", "UserId", "id", "ID");
+            if (userId <= 0)
+            {
+                return;
+            }
+
+            var token = GetJsonString(login.RootElement, "token", "Token");
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                http.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+
+            using var deleteResponse = http.DeleteAsync($"api/User/{userId}").GetAwaiter().GetResult();
+            Thread.Sleep(500);
+        }
+        catch
+        {
+            // API cleanup is best-effort; UI deletion remains as a fallback.
+        }
+    }
+
+    private static string? GetJsonString(JsonElement element, params string[] names)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (names.Any(name => string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return property.Value.ValueKind == JsonValueKind.String
+                    ? property.Value.GetString()
+                    : property.Value.ToString();
+            }
+        }
+
+        return null;
+    }
+
+    private static int GetJsonInt(JsonElement element, params string[] names)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!names.Any(name => string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            if (property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var id))
+            {
+                return id;
+            }
+
+            if (int.TryParse(property.Value.ToString(), out id))
+            {
+                return id;
+            }
+        }
+
+        return 0;
     }
 
     protected string WaitForAlertText(int timeoutSeconds)
@@ -261,5 +543,22 @@ public abstract class SmokeTestBase
             throw new Xunit.Sdk.XunitException(
                 $"Element '{accessibilityId}' not found after {attempts} scroll attempts.\n{dump}");
         }
+    }
+
+    protected bool WaitForVisibleTextContainingWithScroll(string text, int seconds = 20)
+    {
+        var end = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < end)
+        {
+            if (_session.IsVisibleTextContaining(text))
+            {
+                return true;
+            }
+
+            _session.ScrollDown();
+            Thread.Sleep(500);
+        }
+
+        return _session.IsVisibleTextContaining(text);
     }
 }

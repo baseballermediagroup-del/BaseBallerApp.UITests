@@ -745,6 +745,9 @@ public sealed class PlayerProfileSmokeTests : SmokeTestBase, IClassFixture<UiTes
 
         var onPage =
             _session.Driver.FindElements(MobileBy.AccessibilityId("FindTrainerPage")).Count > 0
+            || _session.Driver.FindElements(MobileBy.AccessibilityId("TrainerSearchPage")).Count > 0
+            || _session.Driver.FindElements(MobileBy.AccessibilityId("TrainerResultsCollection")).Count > 0
+            || _session.Driver.FindElements(MobileBy.AccessibilityId("TrainerSpecialtyPicker")).Count > 0
             || _session.Driver.FindElements(MobileBy.AccessibilityId("TrainerListView")).Count > 0
             || _session.Driver.FindElements(MobileBy.AccessibilityId("TrainerSearchView")).Count > 0
             || _session.Driver.FindElements(By.XPath("//XCUIElementTypeStaticText[contains(@name,'Trainer') or contains(@label,'Trainer')]")).Count > 0;

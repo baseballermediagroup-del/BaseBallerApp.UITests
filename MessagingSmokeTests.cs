@@ -61,6 +61,18 @@ public sealed class MessagingSmokeTests : SmokeTestBase, IClassFixture<UiTestSes
         return false;
     }
 
+    private void TapUpperCenterByAccessibilityId(string automationId)
+    {
+        var element = _session.Driver.FindElement(MobileBy.AccessibilityId(automationId));
+        var location = element.Location;
+        var size = element.Size;
+        _session.Driver.ExecuteScript("mobile: tap", new Dictionary<string, object>
+        {
+            ["x"] = location.X + size.Width / 2,
+            ["y"] = location.Y + Math.Max(1, size.Height / 3)
+        });
+    }
+
     /// <summary>
     /// Taps the message icon Grid on the Team profile page.
     /// AutomationId "TeamProfileMessagesButton" was added to the Grid wrapper in ProfileViewPage.xaml.
@@ -71,7 +83,7 @@ public sealed class MessagingSmokeTests : SmokeTestBase, IClassFixture<UiTestSes
     {
         Assert.True(WaitForElement("TeamProfileMessagesButton", 15),
             $"TeamProfileMessagesButton not found on Team profile.\n{_session.DumpVisibleElements()}");
-        _session.Driver.FindElement(MobileBy.AccessibilityId("TeamProfileMessagesButton")).Click();
+        TapUpperCenterByAccessibilityId("TeamProfileMessagesButton");
     }
 
     /// <summary>
@@ -82,7 +94,7 @@ public sealed class MessagingSmokeTests : SmokeTestBase, IClassFixture<UiTestSes
     {
         Assert.True(WaitForElement("TrainerProfileMessagesButton", 15),
             $"TrainerProfileMessagesButton not found on Trainer profile.\n{_session.DumpVisibleElements()}");
-        _session.Driver.FindElement(MobileBy.AccessibilityId("TrainerProfileMessagesButton")).Click();
+        TapUpperCenterByAccessibilityId("TrainerProfileMessagesButton");
     }
 
     /// <summary>

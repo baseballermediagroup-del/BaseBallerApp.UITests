@@ -97,11 +97,13 @@ public sealed class ProfileUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
 
         // Same fields as registration
         _session.SelectFirstImageFromGallery("ProfileSetupTeamImage");
+        _session.DismissPhotoPickerIfOpen();
+        _session.WaitForAccessibilityId("ProfileSetupTeamNameEntry", 30);
 
         _session.EnterTextByAccessibilityId("ProfileSetupTeamNameEntry", $"QA Team Updated {DateTime.UtcNow:HHmmss}");
 
         Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupTeamAddressEntry"));
-        _session.EnterTextByAccessibilityId("ProfileSetupTeamAddressEntry", "456 QA Updated Lane");
+        _session.EnterTextByAccessibilityId("ProfileSetupTeamAddressEntry", "Florida, Parrish");
 
         Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupTeamPhoneEntry"));
         _session.EnterTextByAccessibilityId("ProfileSetupTeamPhoneEntry", "5559876543");
@@ -115,9 +117,42 @@ public sealed class ProfileUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.WaitForAccessibilityId("ProfileSetupUpdateTeamFormButton", 15).Click();
 
         // Verify back on ProfileViewPage
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForTeamProfileViewAfterUpdate();
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage did not return after Team profile update.");
+    }
+
+    private void WaitForTeamProfileViewAfterUpdate(int timeoutSeconds = 90)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("updated", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("saved", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Team profile update displayed an alert: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("ProfileTeamProfileContainer"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"ProfileViewPage did not return after Team profile update.\n{_session.DumpVisibleElements()}");
     }
 
     [Fact]
@@ -138,6 +173,8 @@ public sealed class ProfileUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
 
         // Same fields as registration
         _session.SelectFirstImageFromGallery("ProfileSetupTrainerImage");
+        _session.DismissPhotoPickerIfOpen();
+        _session.WaitForAccessibilityId("ProfileSetupTrainerBirthdayPicker", 30);
         Thread.Sleep(2000);
 
         Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupTrainerCollegeEntry"));
@@ -155,8 +192,41 @@ public sealed class ProfileUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.WaitForAccessibilityId("ProfileSetupTrainerNextButton", 15).Click();
 
         // Verify back on ProfileViewPage
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForTrainerProfileViewAfterUpdate();
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage did not return after Trainer profile update.");
+    }
+
+    private void WaitForTrainerProfileViewAfterUpdate(int timeoutSeconds = 90)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("updated", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("saved", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Trainer profile update displayed an alert: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("ProfileTrainerProfileContainer"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"ProfileViewPage did not return after Trainer profile update.\n{_session.DumpVisibleElements()}");
     }
 }

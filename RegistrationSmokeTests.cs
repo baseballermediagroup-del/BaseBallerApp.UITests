@@ -18,6 +18,40 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
 
     [Fact]
     [Trait("Area", "Registration")]
+    [Trait("Feature", "PolicyGate")]
+    public void Registration_Requires_Community_Safety_Policy_Acceptance()
+    {
+        _session.RestartApp();
+        NavigateToRegistration();
+
+        Assert.True(_session.SelectRegistrationAccountType("Player"),
+            $"Could not select account type 'Player'.\n{_session.DumpVisibleElements()}");
+        EnterRegistrationFieldOrFail("FirstNameField", _session.Settings.QaPlayerFirstName);
+        EnterRegistrationFieldOrFail("LastNameField", _session.Settings.QaPlayerLastName);
+
+        Assert.True(_session.TryScrollToAccessibilityId("EmailField"));
+        EnterRegistrationFieldOrFail(
+            "EmailField",
+            BuildUniqueEmail(_session.Settings.QaPlayerEmail, "communitypolicy"));
+
+        _session.CloseSoftKeyboard();
+        Assert.True(_session.TryScrollToAccessibilityId("PasswordField"));
+        EnterRegistrationFieldOrFail("PasswordField", _session.Settings.QaPlayerPassword);
+        _session.CloseSoftKeyboard();
+
+        EnsureCheckboxState("UsagePolicyCheckbox", 0);
+        EnsureCheckboxState("PrivacyPolicyCheckbox", 1);
+        EnsureCheckboxState("CommunitySafetyPolicyCheckbox", 2, shouldBeChecked: false);
+
+        AssertSubmitEnabledState(false);
+
+        EnsureCheckboxState("CommunitySafetyPolicyCheckbox", 2);
+
+        AssertSubmitEnabledState(true);
+    }
+
+    [Fact]
+    [Trait("Area", "Registration")]
     [Trait("AccountType", "Player")]
     public void Player_Registration_Allows_Qa_Credentials_Entry()
     {
@@ -136,11 +170,45 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
             return;
         }
 
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForPlayerProfileViewAfterBioSave();
         Thread.Sleep(1500);
         AssertScrolledTo("ProfilePlayerAge");
         var ageValue = _session.TryGetAccessibilityValue("ProfilePlayerAge", false) ?? string.Empty;
         Assert.Contains("12", ageValue, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void WaitForPlayerProfileViewAfterBioSave(int timeoutSeconds = 90)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("saved", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("created", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Player bio save displayed an alert: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("ProfilePlayerProfileContainer")
+             || _session.IsAccessibilityIdPresent("ProfilePlayerAge"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Player profile view did not appear after bio save.\n{_session.DumpVisibleElements()}");
     }
 
     // ── Team E2E ─────────────────────────────────────────────────────────────
@@ -154,8 +222,9 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
 
         _session.WaitForAccessibilityId("ProfileSetupTeamNameEntry", 60);
 
-        var teamName = $"QA Team {DateTime.UtcNow:HHmmss}";
-        const string teamAddress = "123 QA Lane";
+        var teamName = Environment.GetEnvironmentVariable("QA_TEAM_NAME")
+            ?? $"QA Team {DateTime.UtcNow:HHmmss}";
+        const string teamAddress = "Florida, Parrish";
         const string teamPhone = "5551234567";
         const string headCoach = "QA Coach";
 
@@ -172,24 +241,64 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
 
         _session.CloseSoftKeyboard();
 
-        Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupAddTeamFormButton"));
-        _session.WaitForAccessibilityId("ProfileSetupAddTeamFormButton", 30).Click();
+        var addTeamButtonVisible = _session.TryScrollToAccessibilityId("ProfileSetupAddTeamFormButton");
+        var updateTeamButtonVisible = !addTeamButtonVisible && _session.TryScrollToAccessibilityId("ProfileSetupUpdateTeamFormButton");
+        Assert.True(addTeamButtonVisible || updateTeamButtonVisible,
+            $"Team profile setup submit button was not found.\n{_session.DumpVisibleElements()}");
 
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        var teamSubmitButtonId = addTeamButtonVisible
+            ? "ProfileSetupAddTeamFormButton"
+            : "ProfileSetupUpdateTeamFormButton";
+        _session.WaitForAccessibilityId(teamSubmitButtonId, 30).Click();
+
+        WaitForTeamProfileViewAfterSetup();
         Thread.Sleep(1500);
 
         AssertScrolledTo("ProfileTeamProfileContainer");
-        Assert.True(_session.WaitForVisibleTextContaining(teamName),
+        Assert.True(WaitForVisibleTextContainingWithScroll(teamName),
             $"Saved team name '{teamName}' was not visible on the Team profile page.\n{_session.DumpVisibleElements()}");
-        Assert.True(_session.WaitForVisibleTextContaining(teamAddress),
+        Assert.True(WaitForVisibleTextContainingWithScroll(teamAddress),
             $"Saved team address '{teamAddress}' was not visible on the Team profile page.\n{_session.DumpVisibleElements()}");
-        Assert.True(_session.WaitForVisibleTextContaining(teamPhone),
+        Assert.True(WaitForVisibleTextContainingWithScroll(teamPhone),
             $"Saved team phone '{teamPhone}' was not visible on the Team profile page.\n{_session.DumpVisibleElements()}");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Team registration E2E failed.");
     }
 
     // ── Trainer E2E ──────────────────────────────────────────────────────────
+
+    private void WaitForTeamProfileViewAfterSetup(int timeoutSeconds = 90)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("Profile Created", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("created successfully", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Team profile setup displayed an alert: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("ProfileTeamProfileContainer"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Team profile view did not appear after setup.\n{_session.DumpVisibleElements()}");
+    }
 
     [Fact]
     [Trait("Area", "Registration")]
@@ -220,17 +329,50 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
         Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupShowTrainerFormButton"));
         _session.WaitForAccessibilityId("ProfileSetupShowTrainerFormButton", 30).Click();
 
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForTrainerProfileViewAfterSetup();
         Thread.Sleep(1500);
 
         AssertScrolledTo("ProfileTrainerProfileContainer");
-        Assert.True(_session.WaitForVisibleTextContaining(trainerHistory),
+        Assert.True(WaitForVisibleTextContainingWithScroll(trainerHistory),
             $"Saved trainer history '{trainerHistory}' was not visible on the Trainer profile page.\n{_session.DumpVisibleElements()}");
-        Assert.True(_session.WaitForVisibleTextContaining(trainerCollege),
+        Assert.True(WaitForVisibleTextContainingWithScroll(trainerCollege),
             $"Saved trainer college '{trainerCollege}' was not visible on the Trainer profile page.\n{_session.DumpVisibleElements()}");
-        Assert.True(_session.WaitForVisibleTextContaining(trainerProTeam),
+        Assert.True(WaitForVisibleTextContainingWithScroll(trainerProTeam),
             $"Saved trainer pro team '{trainerProTeam}' was not visible on the Trainer profile page.\n{_session.DumpVisibleElements()}");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Trainer registration E2E failed.");
+    }
+
+    private void WaitForTrainerProfileViewAfterSetup(int timeoutSeconds = 90)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("Profile Created", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("created successfully", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Trainer profile setup displayed an alert: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("ProfileTrainerProfileContainer"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Trainer profile view did not appear after setup.\n{_session.DumpVisibleElements()}");
     }
 }

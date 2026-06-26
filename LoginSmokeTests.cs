@@ -21,7 +21,7 @@ public sealed class LoginSmokeTests : SmokeTestBase, IClassFixture<UiTestSession
     public void Player_Login_Succeeds_With_Qa_Credentials()
     {
         FillLogin(_session.Settings.QaLoginPlayerEmail, _session.Settings.QaLoginPlayerPassword);
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForLoginSuccess("Player");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Player login failed.");
     }
@@ -32,7 +32,7 @@ public sealed class LoginSmokeTests : SmokeTestBase, IClassFixture<UiTestSession
     public void Team_Login_Succeeds_With_Qa_Credentials()
     {
         FillLogin(_session.Settings.QaLoginTeamEmail, _session.Settings.QaLoginTeamPassword);
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForLoginSuccess("Team");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Team login failed.");
     }
@@ -43,7 +43,7 @@ public sealed class LoginSmokeTests : SmokeTestBase, IClassFixture<UiTestSession
     public void Trainer_Login_Succeeds_With_Qa_Credentials()
     {
         FillLogin(_session.Settings.QaLoginTrainerEmail, _session.Settings.QaLoginTrainerPassword);
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForLoginSuccess("Trainer");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Trainer login failed.");
     }

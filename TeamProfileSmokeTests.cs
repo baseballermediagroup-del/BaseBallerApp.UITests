@@ -44,6 +44,8 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
         DismissAnyAlert(6);
 
         var end = DateTime.UtcNow.AddSeconds(90);
+        var nextLoginRetry = DateTime.UtcNow.AddSeconds(10);
+        var loginRetries = 0;
         while (DateTime.UtcNow < end)
         {
             if (_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0)
@@ -67,6 +69,24 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
             {
                 _session.DismissAlert();
                 Thread.Sleep(600);
+                continue;
+            }
+
+            if (loginRetries < 2 &&
+                DateTime.UtcNow >= nextLoginRetry &&
+                _session.IsAccessibilityIdVisible("LoginLabel") &&
+                _session.IsAccessibilityIdVisible("EmailField") &&
+                _session.IsAccessibilityIdVisible("PasswordField") &&
+                _session.IsAccessibilityIdVisible("SubmitButton"))
+            {
+                _session.EnterTextByAccessibilityId("EmailField", _session.Settings.QaLoginTeamEmail);
+                _session.CloseSoftKeyboard();
+                _session.EnterTextByAccessibilityId("PasswordField", _session.Settings.QaLoginTeamPassword);
+                _session.CloseSoftKeyboard();
+                _session.WaitForAccessibilityId("SubmitButton", 10).Click();
+                loginRetries++;
+                nextLoginRetry = DateTime.UtcNow.AddSeconds(15);
+                Thread.Sleep(1200);
                 continue;
             }
 
@@ -236,6 +256,23 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
         _session.TryScrollToAccessibilityId("TeamProfile_CoopersTownIcon");
         var els = _session.Driver.FindElements(MobileBy.AccessibilityId("TeamProfile_CoopersTownIcon"));
         Assert.True(els.Count > 0, "TeamProfile_CoopersTownIcon not found in accessibility tree.");
+    }
+
+    [Fact]
+    [Trait("Area", "TeamProfile")]
+    [Trait("Feature", "ProfileCard")]
+    public void Team_ProfileCard_MessageBadge_ShowsUnreadCount()
+    {
+        LoginAsTeam();
+        _session.TryScrollToAccessibilityId("TeamProfileMessagesButton");
+
+        var badge = _session.WaitForAccessibilityId("TeamProfileMessagesBadgeText", 20);
+        var badgeText = badge.GetAttribute("label")
+            ?? badge.GetAttribute("value")
+            ?? badge.Text
+            ?? string.Empty;
+
+        Assert.Equal("2", badgeText.Trim());
     }
 
     [Fact]

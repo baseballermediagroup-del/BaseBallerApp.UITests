@@ -48,7 +48,7 @@ The tests currently validate:
 - `IOS_PLATFORM_NAME` (default `iOS`)
 - `IOS_AUTOMATION_NAME` (default `XCUITest`)
 - `IOS_DEVICE_NAME` (example `iPhone 15`)
-- `IOS_PLATFORM_VERSION` (example `17.5`)
+- `IOS_PLATFORM_VERSION` (optional; omit for a real device when `IOS_UDID` is set)
 - `IOS_UDID` (optional, pins exact simulator)
 - `IOS_BUNDLE_ID` (default `com.baseballer.media`)
 - `IOS_APP_PATH` (optional path to `.app` on Mac)
