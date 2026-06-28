@@ -20,26 +20,67 @@ public sealed class AccountUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
     // Requires the app to be redeployed with the SideMenuScrollView fix in ProfileViewPage.xaml.
     private void TapAccountSettingsMenuItem(string automationId)
     {
-        // Try direct tap (works after redeploy with correct AutomationId)
-        var items = _session.Driver.FindElements(MobileBy.AccessibilityId(automationId));
-        if (items.Count > 0) { items[0].Click(); return; }
-
-        // Scroll the side menu ScrollView (works after redeploy with SideMenuScrollView)
-        var scrollViews = _session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuScrollView"));
-        if (scrollViews.Count > 0)
+        for (var attempt = 0; attempt < 8; attempt++)
         {
-            _session.Driver.ExecuteScript("mobile: scroll", new Dictionary<string, object>
+            var items = _session.Driver.FindElements(MobileBy.AccessibilityId(automationId));
+            var item = items.FirstOrDefault(e => { try { return e.Displayed; } catch { return false; } })
+                ?? items.FirstOrDefault();
+            if (item != null)
             {
-                ["element"] = ((OpenQA.Selenium.Appium.AppiumElement)scrollViews[0]).Id,
-                ["direction"] = "down"
-            });
-            Thread.Sleep(500);
-            var scrolledItems = _session.Driver.FindElements(MobileBy.AccessibilityId(automationId));
-            if (scrolledItems.Count > 0) { scrolledItems[0].Click(); return; }
+                item.Click();
+                return;
+            }
+
+            var scrollViews = _session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuScrollView"));
+            if (scrollViews.Count > 0)
+            {
+                _session.Driver.ExecuteScript("mobile: scroll", new Dictionary<string, object>
+                {
+                    ["element"] = ((AppiumElement)scrollViews[0]).Id,
+                    ["direction"] = "down"
+                });
+                Thread.Sleep(500);
+            }
         }
 
-        Assert.Fail($"Account Settings menu item '{automationId}' not found. " +
-                    "The app must be redeployed with the SideMenuScrollView fix in ProfileViewPage.xaml.");
+        Assert.Fail($"Account Settings menu item '{automationId}' not found.\n{_session.DumpVisibleElements()}");
+    }
+
+    private void TapAccountSaveButton()
+    {
+        _session.CloseSoftKeyboard();
+        Assert.True(_session.TryScrollToAccessibilityId("AccountSaveButton", 12),
+            $"AccountSaveButton was not found.\n{_session.DumpVisibleElements()}");
+        _session.WaitForAccessibilityId("AccountSaveButton", 10).Click();
+    }
+
+    private void WaitForAccountSaveState(string accountType, int timeoutSeconds = 60)
+    {
+        var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("error", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("failed", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("not saved", StringComparison.OrdinalIgnoreCase))
+                    throw new Xunit.Sdk.XunitException($"{accountType} account update failed: {alertText}");
+
+                _session.DismissAlert();
+                Thread.Sleep(800);
+                continue;
+            }
+
+            if (_session.IsAccessibilityIdPresent("SideMenuButton")
+             || _session.IsAccessibilityIdPresent("AccountFirstNameEntry"))
+                return;
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Account save did not settle for {accountType}.\n{_session.DumpVisibleElements()}");
     }
 
     [Fact]
@@ -77,13 +118,9 @@ public sealed class AccountUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.SelectPickerByAccessibilityId("FavoriteTeamPicker", "New York Yankees");
 
         // Tap Save
-        Assert.True(_session.TryScrollToAccessibilityId("AccountSaveButton"));
-        _session.WaitForAccessibilityId("AccountSaveButton", 10).Click();
+        TapAccountSaveButton();
 
-        // Verify back on ProfileViewPage
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
-        Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
-            "ProfileViewPage did not appear after Player account update.");
+        WaitForAccountSaveState("Player");
     }
 
     [Fact]
@@ -113,13 +150,9 @@ public sealed class AccountUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.SelectPickerByAccessibilityId("FavoriteTeamPicker", "New York Yankees");
 
         // Tap Save
-        Assert.True(_session.TryScrollToAccessibilityId("AccountSaveButton"));
-        _session.WaitForAccessibilityId("AccountSaveButton", 10).Click();
+        TapAccountSaveButton();
 
-        // Verify back on ProfileViewPage
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
-        Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
-            "ProfileViewPage did not appear after Team account update.");
+        WaitForAccountSaveState("Team");
     }
 
     [Fact]
@@ -157,12 +190,8 @@ public sealed class AccountUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.SelectPickerByAccessibilityId("FavoriteTeamPicker", "New York Yankees");
 
         // Tap Save
-        Assert.True(_session.TryScrollToAccessibilityId("AccountSaveButton"));
-        _session.WaitForAccessibilityId("AccountSaveButton", 10).Click();
+        TapAccountSaveButton();
 
-        // Verify back on ProfileViewPage
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
-        Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
-            "ProfileViewPage did not appear after Trainer account update.");
+        WaitForAccountSaveState("Trainer");
     }
 }

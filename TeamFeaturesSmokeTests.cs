@@ -201,7 +201,7 @@ public sealed class TeamFeaturesSmokeTests : SmokeTestBase, IClassFixture<UiTest
         else
             Assert.True(_session.TapButtonByLabel("Request Trainer"), "Could not find Request Trainer button.");
         Thread.Sleep(1200);
-        _session.TapActionSheetItem("First Base");
+        _session.TapActionSheetItem("Speed");
 
         // Save — prefer new AutomationId, fall back to SaveButtonText label ("Save" or "Update")
         _session.ScrollDown();

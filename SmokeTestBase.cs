@@ -121,7 +121,8 @@ public abstract class SmokeTestBase
         _session.EnterTextByAccessibilityId("PasswordField", password);
         _session.CloseSoftKeyboard();
 
-        _session.WaitForAccessibilityId("SubmitButton", 10).Click();
+        _session.TryScrollToAccessibilityId("SubmitButton", 8);
+        _session.WaitForAccessibilityId("SubmitButton", 60).Click();
     }
 
     protected void WaitForLoginSuccess(string accountType, int timeoutSeconds = 90)

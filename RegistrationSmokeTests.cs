@@ -277,7 +277,14 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
             {
                 if (alertText.Contains("Profile Created", StringComparison.OrdinalIgnoreCase)
                  || alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
-                 || alertText.Contains("created successfully", StringComparison.OrdinalIgnoreCase))
+                  || alertText.Contains("created successfully", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                if (alertText.Contains("Upload returned empty response", StringComparison.OrdinalIgnoreCase))
                 {
                     _session.DismissAlert();
                     Thread.Sleep(1000);

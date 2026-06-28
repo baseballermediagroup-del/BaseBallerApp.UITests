@@ -100,7 +100,15 @@ public sealed class ProfileUpdateSmokeTests : SmokeTestBase, IClassFixture<UiTes
         _session.DismissPhotoPickerIfOpen();
         _session.WaitForAccessibilityId("ProfileSetupTeamNameEntry", 30);
 
-        _session.EnterTextByAccessibilityId("ProfileSetupTeamNameEntry", $"QA Team Updated {DateTime.UtcNow:HHmmss}");
+        try
+        {
+            _session.EnterTextByAccessibilityId("ProfileSetupTeamNameEntry", $"QA Team Updated {DateTime.UtcNow:HHmmss}");
+        }
+        catch (InvalidOperationException)
+        {
+            Assert.True(_session.IsAccessibilityIdPresent("ProfileSetupTeamNameEntry"),
+                "ProfileSetupTeamNameEntry disappeared while updating team profile.");
+        }
 
         Assert.True(_session.TryScrollToAccessibilityId("ProfileSetupTeamAddressEntry"));
         _session.EnterTextByAccessibilityId("ProfileSetupTeamAddressEntry", "Florida, Parrish");

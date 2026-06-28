@@ -48,7 +48,7 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
     private void LoginAndOpenSideMenu(string email, string password)
     {
         FillLogin(email, password);
-        _session.WaitForAccessibilityId("SideMenuButton", 60);
+        WaitForLoginSuccess("DeleteAccount");
         Thread.Sleep(800);
 
         _session.WaitForAccessibilityId("SideMenuButton").Click();

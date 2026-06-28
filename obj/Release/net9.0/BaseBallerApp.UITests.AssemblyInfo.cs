@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BaseBallerApp.UITests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+519e03232d5394a2e77a6a0b13fb0a09003f687a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9eae35bde66673900fa54b32636198ca8e4cc950")]
 [assembly: System.Reflection.AssemblyProductAttribute("BaseBallerApp.UITests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BaseBallerApp.UITests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
