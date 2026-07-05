@@ -34,6 +34,10 @@ internal sealed class UiTestSettings
     public required string QaLoginTeamPassword { get; init; }
     public required string QaLoginTrainerEmail { get; init; }
     public required string QaLoginTrainerPassword { get; init; }
+    public required string QaUnsubscribedTeamEmail { get; init; }
+    public required string QaUnsubscribedTeamPassword { get; init; }
+    public required string QaUnsubscribedTrainerEmail { get; init; }
+    public required string QaUnsubscribedTrainerPassword { get; init; }
 
     public static UiTestSettings FromEnvironment()
     {
@@ -70,7 +74,11 @@ internal sealed class UiTestSettings
             QaLoginTeamEmail = Get("QA_LOGIN_TEAM_EMAIL", "ios.team@email.com"),
             QaLoginTeamPassword = Get("QA_LOGIN_TEAM_PASSWORD", "Test1234!"),
             QaLoginTrainerEmail = Get("QA_LOGIN_TRAINER_EMAIL", "ios.trainer@email.com"),
-            QaLoginTrainerPassword = Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!")
+            QaLoginTrainerPassword = Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!"),
+            QaUnsubscribedTeamEmail = Get("QA_UNSUBSCRIBED_TEAM_EMAIL", Get("QA_LOGIN_TEAM_EMAIL", "ios.team@email.com")),
+            QaUnsubscribedTeamPassword = Get("QA_UNSUBSCRIBED_TEAM_PASSWORD", Get("QA_LOGIN_TEAM_PASSWORD", "Test1234!")),
+            QaUnsubscribedTrainerEmail = Get("QA_UNSUBSCRIBED_TRAINER_EMAIL", Get("QA_LOGIN_TRAINER_EMAIL", "ios.trainer@email.com")),
+            QaUnsubscribedTrainerPassword = Get("QA_UNSUBSCRIBED_TRAINER_PASSWORD", Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!"))
         };
     }
 
