@@ -68,13 +68,6 @@ public abstract class SmokeTestBase
             var alertAfterSubmit = _session.GetVisibleAlertText();
             if (!string.IsNullOrWhiteSpace(alertAfterSubmit))
             {
-                if (alertAfterSubmit.Contains("Parent Email Required", StringComparison.OrdinalIgnoreCase))
-                {
-                    EnterParentEmailPrompt();
-                    Thread.Sleep(700);
-                    continue;
-                }
-
                 if (alertAfterSubmit.Contains("success", StringComparison.OrdinalIgnoreCase)
                  || alertAfterSubmit.Contains("registered successfully", StringComparison.OrdinalIgnoreCase))
                 {
@@ -97,87 +90,6 @@ public abstract class SmokeTestBase
         }
 
         Assert.Fail($"Registration submit did not navigate to profile setup within 30 seconds.\n{_session.DumpVisibleElements()}");
-    }
-
-    protected void EnterParentEmailPrompt()
-    {
-        var fields = _session.Driver.FindElements(MobileBy.ClassName("XCUIElementTypeTextField"));
-        var parentEmailField = fields.FirstOrDefault(field => field.Displayed);
-        Assert.NotNull(parentEmailField);
-
-        parentEmailField!.Click();
-        parentEmailField.SendKeys("leadsingerstarke@yahoo.com");
-        TapPromptKeyboardDone();
-
-        var continueButton =
-            WaitForVisibleElement(MobileBy.AccessibilityId("Continue"), TimeSpan.FromSeconds(3))
-            ?? WaitForVisibleElement(By.XPath("//*[@name='Continue' or @label='Continue' or @value='Continue']"), TimeSpan.FromSeconds(3))
-            ?? WaitForVisibleButtonNamed("Continue", TimeSpan.FromSeconds(3));
-
-        if (continueButton != null)
-        {
-            continueButton.Click();
-        }
-    }
-
-    private void TapPromptKeyboardDone()
-    {
-        foreach (var keyName in new[] { "Done", "Return", "Go", "OK", "Next" })
-        {
-            var key = _session.Driver.FindElements(MobileBy.AccessibilityId(keyName))
-                .FirstOrDefault(element => element.Displayed);
-            if (key == null)
-                continue;
-
-            key.Click();
-            Thread.Sleep(300);
-            return;
-        }
-    }
-
-    private OpenQA.Selenium.IWebElement? WaitForVisibleElement(By by, TimeSpan timeout)
-    {
-        var end = DateTime.UtcNow.Add(timeout);
-        while (DateTime.UtcNow < end)
-        {
-            var element = _session.Driver.FindElements(by).FirstOrDefault(candidate => candidate.Displayed);
-            if (element != null)
-            {
-                return element;
-            }
-
-            Thread.Sleep(250);
-        }
-
-        return null;
-    }
-
-    private OpenQA.Selenium.IWebElement? WaitForVisibleButtonNamed(string buttonName, TimeSpan timeout)
-    {
-        var end = DateTime.UtcNow.Add(timeout);
-        while (DateTime.UtcNow < end)
-        {
-            var element = _session.Driver.FindElements(MobileBy.ClassName("XCUIElementTypeButton"))
-                .FirstOrDefault(candidate =>
-                {
-                    if (!candidate.Displayed)
-                        return false;
-
-                    var name = candidate.GetAttribute("name") ?? string.Empty;
-                    var label = candidate.GetAttribute("label") ?? string.Empty;
-                    return name.Equals(buttonName, StringComparison.OrdinalIgnoreCase)
-                        || label.Equals(buttonName, StringComparison.OrdinalIgnoreCase);
-                });
-
-            if (element != null)
-            {
-                return element;
-            }
-
-            Thread.Sleep(250);
-        }
-
-        return null;
     }
 
     protected void EnterRegistrationFieldOrFail(string accessibilityId, string value)

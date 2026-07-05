@@ -1167,11 +1167,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\baseballer\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\BaseBallerApp.UITests.csproj",
+      "projectUniqueName": "C:\\Users\\leads\\OneDrive\\Documents\\BaseBaller\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\BaseBallerApp.UITests.csproj",
       "projectName": "BaseBallerApp.UITests",
-      "projectPath": "C:\\baseballer\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\BaseBallerApp.UITests.csproj",
+      "projectPath": "C:\\Users\\leads\\OneDrive\\Documents\\BaseBaller\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\BaseBallerApp.UITests.csproj",
       "packagesPath": "C:\\Users\\leads\\.nuget\\packages\\",
-      "outputPath": "C:\\baseballer\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\obj\\",
+      "outputPath": "C:\\Users\\leads\\OneDrive\\Documents\\BaseBaller\\BaseBallerApp\\BaseBallerApp\\BaseBallerApp.UITests\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
