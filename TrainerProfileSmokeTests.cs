@@ -388,6 +388,7 @@ public sealed class TrainerProfileSmokeTests : SmokeTestBase, IClassFixture<UiTe
         {
             "ProfileMenu_Trainer_EditProfile",
             "ProfileMenu_Trainer_Wallet",
+            "ProfileMenu_Trainer_Logout",
             "ProfileMenu_Trainer_DeleteAccount",
             "ProfileMenu_Trainer_AccountSettings",
             "ProfileMenu_Trainer_OtherApps"

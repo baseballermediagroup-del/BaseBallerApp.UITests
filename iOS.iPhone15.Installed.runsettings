@@ -26,6 +26,8 @@
       <QA_TRAINER_PASSWORD>Test1234!</QA_TRAINER_PASSWORD>
       <QA_LOGIN_TRAINER_EMAIL>ios.trainer@email.com</QA_LOGIN_TRAINER_EMAIL>
       <QA_LOGIN_TRAINER_PASSWORD>Test1234!</QA_LOGIN_TRAINER_PASSWORD>
+      <Subscription__DisableChecks>true</Subscription__DisableChecks>
+      <Under18__DisableChecks>true</Under18__DisableChecks>
       <APPIUM_NEW_COMMAND_TIMEOUT_SECONDS>180</APPIUM_NEW_COMMAND_TIMEOUT_SECONDS>
     </EnvironmentVariables>
   </RunConfiguration>

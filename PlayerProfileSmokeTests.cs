@@ -549,6 +549,7 @@ public sealed class PlayerProfileSmokeTests : SmokeTestBase, IClassFixture<UiTes
             "ProfileMenu_Player_Tryouts",
             "ProfileMenu_Player_Wallet",
             "ProfileMenu_Player_FindTrainer",
+            "ProfileMenu_Player_Logout",
             "ProfileMenu_Player_DeleteAccount",
             "ProfileMenu_Player_AccountSettings",
             "ProfileMenu_Player_OtherApps"

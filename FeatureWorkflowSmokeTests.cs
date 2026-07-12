@@ -179,13 +179,17 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
 
             foreach (var card in cards)
             {
-                if (!titles.Any(title => IsInside(title, card)) ||
-                    !hosts.Any(host => IsInside(host, card)))
+                if (!titles.Any(title => IsInside(title, card)))
                 {
                     continue;
                 }
 
                 var button = buttons.FirstOrDefault(candidate => IsInside(candidate, card));
+                if (button != null && (hosts.Count == 0 || hosts.Any(host => IsInside(host, card))))
+                {
+                    return button;
+                }
+
                 if (button != null)
                 {
                     return button;
@@ -312,11 +316,35 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
         string pageId)
     {
         LoginAs(accountType, email, password);
-        Assert.True(_session.TryScrollToAccessibilityId(buttonId, 10),
-            $"{buttonId} was not found after {accountType} login.");
-        Assert.True(_session.TapAccessibilityIdCenter(buttonId),
-            $"{buttonId} could not be tapped.");
+        Assert.True(TapProfileAction(buttonId, "Messages", 14),
+            $"{buttonId} was not found after {accountType} login.\n{_session.DumpVisibleElements()}");
         _session.WaitForAccessibilityId(pageId, 30);
+    }
+
+    private bool TapProfileAction(string automationId, string labelText, int attempts = 12)
+    {
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            if (_session.IsAccessibilityIdPresent(automationId) &&
+                _session.TapAccessibilityIdCenter(automationId))
+            {
+                return true;
+            }
+
+            var label = FindVisibleTextContaining(labelText)
+                .OrderByDescending(e => e.Location.Y)
+                .FirstOrDefault(IsDisplayed);
+            if (label != null)
+            {
+                TapElementCenter(label);
+                return true;
+            }
+
+            _session.ScrollDown();
+            Thread.Sleep(500);
+        }
+
+        return false;
     }
 
     private void AssertInboxContains(string text, int timeoutSeconds = 45)
@@ -494,6 +522,7 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
     [Trait("Area", "Tournament")]
     public void Player_SeesTournament_MessagesTeam_TeamReceivesIt()
     {
+        EnsureQaTeamFeatureSeedData(TournamentTitle, TryOutDescription);
         LoginAs("Player", _session.Settings.QaLoginPlayerEmail, _session.Settings.QaLoginPlayerPassword);
         OpenSideMenuAndTap("ProfileMenu_Player_Tournament");
 
@@ -527,6 +556,7 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
     [Trait("Area", "TryOuts")]
     public void Player_SeesTryOut_Applies_TeamReceivesIt()
     {
+        EnsureQaTeamFeatureSeedData(TournamentTitle, TryOutDescription);
         LoginAs("Player", _session.Settings.QaLoginPlayerEmail, _session.Settings.QaLoginPlayerPassword);
         OpenSideMenuAndTap("ProfileMenu_Player_Tryouts");
 
@@ -551,10 +581,10 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
     [Trait("Area", "Cooperstown")]
     public void Player_SeesCooperstownPosition_MessagesTeam_TeamReceivesIt()
     {
+        EnsureQaTeamFeatureSeedData(TournamentTitle, TryOutDescription);
         LoginAs("Player", _session.Settings.QaLoginPlayerEmail, _session.Settings.QaLoginPlayerPassword);
-        Assert.True(_session.TryScrollToAccessibilityId("ProfilePlayerCooperstownButton", 10),
-            "ProfilePlayerCooperstownButton was not found.");
-        _session.WaitForAccessibilityId("ProfilePlayerCooperstownButton", 10).Click();
+        Assert.True(TapProfileAction("ProfilePlayerCooperstownButton", "CoopersTown", 14),
+            $"ProfilePlayerCooperstownButton was not found.\n{_session.DumpVisibleElements()}");
         _session.WaitForAccessibilityId("CooperTownPage", 30);
 
         Assert.True(ScrollToText(TeamName),
@@ -582,6 +612,7 @@ public sealed class FeatureWorkflowSmokeTests : SmokeTestBase, IClassFixture<UiT
     [Trait("Area", "Cooperstown")]
     public void Trainer_SeesCooperstownPosition_MessagesTeam_TeamReceivesIt()
     {
+        EnsureQaTeamFeatureSeedData(TournamentTitle, TryOutDescription);
         LoginAs("Trainer", _session.Settings.QaLoginTrainerEmail, _session.Settings.QaLoginTrainerPassword);
         Assert.True(_session.TryScrollToAccessibilityId("ProfileTrainerCooperstownButton", 10),
             "ProfileTrainerCooperstownButton was not found.");

@@ -1,7 +1,11 @@
+using System.Text.Json;
+
 namespace BaseBallerApp.UITests;
 
 internal sealed class UiTestSettings
 {
+    private static readonly Lazy<JsonElement?> AppSettings = new(LoadAppSettings);
+
     public required Uri AppiumServerUri { get; init; }
     public required string PlatformName { get; init; }
     public required string AutomationName { get; init; }
@@ -34,9 +38,20 @@ internal sealed class UiTestSettings
     public required string QaLoginTeamPassword { get; init; }
     public required string QaLoginTrainerEmail { get; init; }
     public required string QaLoginTrainerPassword { get; init; }
+    public required string QaUnsubscribedTeamEmail { get; init; }
+    public required string QaUnsubscribedTeamPassword { get; init; }
+    public required string QaUnsubscribedTrainerEmail { get; init; }
+    public required string QaUnsubscribedTrainerPassword { get; init; }
+    public bool DisableSubscriptionChecks { get; init; }
+    public bool DisableUnder18Checks { get; init; }
+    public required string ApiProductionUrl { get; init; }
+    public required string UploadContainer { get; init; }
+    public int ApiTimeoutSeconds { get; init; }
 
     public static UiTestSettings FromEnvironment()
     {
+        var apiTimeout = Get("API_TIMEOUT_SECONDS", GetAppSetting("ApiSettings:TimeoutSeconds", "30"));
+
         return new UiTestSettings
         {
             AppiumServerUri = new Uri(Get("APPIUM_SERVER_URL", "http://192.168.4.122:4723")),
@@ -70,7 +85,16 @@ internal sealed class UiTestSettings
             QaLoginTeamEmail = Get("QA_LOGIN_TEAM_EMAIL", "ios.team@email.com"),
             QaLoginTeamPassword = Get("QA_LOGIN_TEAM_PASSWORD", "Test1234!"),
             QaLoginTrainerEmail = Get("QA_LOGIN_TRAINER_EMAIL", "ios.trainer@email.com"),
-            QaLoginTrainerPassword = Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!")
+            QaLoginTrainerPassword = Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!"),
+            QaUnsubscribedTeamEmail = Get("QA_UNSUBSCRIBED_TEAM_EMAIL", Get("QA_LOGIN_TEAM_EMAIL", "ios.team@email.com")),
+            QaUnsubscribedTeamPassword = Get("QA_UNSUBSCRIBED_TEAM_PASSWORD", Get("QA_LOGIN_TEAM_PASSWORD", "Test1234!")),
+            QaUnsubscribedTrainerEmail = Get("QA_UNSUBSCRIBED_TRAINER_EMAIL", Get("QA_LOGIN_TRAINER_EMAIL", "ios.trainer@email.com")),
+            QaUnsubscribedTrainerPassword = Get("QA_UNSUBSCRIBED_TRAINER_PASSWORD", Get("QA_LOGIN_TRAINER_PASSWORD", "Test1234!")),
+            DisableSubscriptionChecks = GetBool("TEST_SUBSCRIPTION_DISABLE_CHECKS", "SUBSCRIPTION_DISABLE_CHECKS", "Subscription__DisableChecks"),
+            DisableUnder18Checks = GetBool("TEST_UNDER18_DISABLE_CHECKS", "UNDER18_DISABLE_CHECKS", "Under18__DisableChecks"),
+            ApiProductionUrl = Get("API_PRODUCTION_URL", GetAppSetting("ApiSettings:ProductionUrl", "https://baseballermedia.com/")),
+            UploadContainer = Get("API_UPLOAD_CONTAINER", GetAppSetting("ApiSettings:UploadContainer", "https://baseballeruploads.blob.core.windows.net")),
+            ApiTimeoutSeconds = int.TryParse(apiTimeout, out var parsedTimeout) ? parsedTimeout : 30
         };
     }
 
@@ -84,5 +108,82 @@ internal sealed class UiTestSettings
     {
         var value = Environment.GetEnvironmentVariable(key);
         return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    internal static bool GetBool(params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            var value = Environment.GetEnvironmentVariable(key);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            return bool.TryParse(value, out var parsed) && parsed;
+        }
+
+        foreach (var key in keys)
+        {
+            var value = GetAppSetting(key.Replace("__", ":"), null);
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return bool.TryParse(value, out var parsed) && parsed;
+            }
+        }
+
+        return false;
+    }
+
+    private static string GetAppSetting(string key, string? fallback)
+    {
+        var root = AppSettings.Value;
+        if (root is null)
+        {
+            return fallback ?? string.Empty;
+        }
+
+        var current = root.Value;
+        foreach (var segment in key.Split(':', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(segment, out current))
+            {
+                return fallback ?? string.Empty;
+            }
+        }
+
+        return current.ValueKind switch
+        {
+            JsonValueKind.String => current.GetString() ?? fallback ?? string.Empty,
+            JsonValueKind.True => bool.TrueString,
+            JsonValueKind.False => bool.FalseString,
+            JsonValueKind.Number => current.GetRawText(),
+            _ => fallback ?? string.Empty
+        };
+    }
+
+    private static JsonElement? LoadAppSettings()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var appSettingsPath = Path.Combine(directory.FullName, "appsettings.json");
+            if (File.Exists(appSettingsPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(appSettingsPath));
+                return doc.RootElement.Clone();
+            }
+
+            var siblingAppSettingsPath = Path.Combine(directory.FullName, "..", "appsettings.json");
+            if (File.Exists(siblingAppSettingsPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(siblingAppSettingsPath));
+                return doc.RootElement.Clone();
+            }
+
+            directory = directory.Parent;
+        }
+
+        return null;
     }
 }

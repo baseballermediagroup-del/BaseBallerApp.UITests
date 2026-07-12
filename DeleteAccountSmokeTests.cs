@@ -22,11 +22,15 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
     {
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            var items = _session.Driver.FindElements(MobileBy.AccessibilityId(automationId));
-            var visibleItem = items.FirstOrDefault(e => { try { return e.Displayed; } catch { return false; } }) ?? items.FirstOrDefault();
-            if (visibleItem != null)
+            if (_session.TapAccessibilityIdCenter(automationId))
             {
-                visibleItem.Click();
+                return;
+            }
+
+            if (automationId == "ProfileMenu_DeleteAccount"
+                && (_session.TapButtonByLabel("Delete Account")
+                    || _session.TapButtonByLabel("Delete\nAccount")))
+            {
                 return;
             }
 
@@ -90,7 +94,8 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
 
     private bool IsLoginPageVisible()
     {
-        return _session.IsAccessibilityIdVisible("LoginLabel")
+        return _session.IsAccessibilityIdVisible("WelcomeLabel")
+            || _session.IsAccessibilityIdVisible("LoginLabel")
             || _session.IsAccessibilityIdVisible("RegisterButton")
             || _session.IsAccessibilityIdVisible("LoginButton");
     }
@@ -122,7 +127,7 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
         TapDeleteMenuItemAndConfirm(
             _session.Settings.QaLoginPlayerEmail,
             _session.Settings.QaLoginPlayerPassword,
-            "ProfileMenu_Player_DeleteAccount");
+            "ProfileMenu_DeleteAccount");
         AssertReturnedToLoginPage();
     }
 
@@ -136,7 +141,7 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
         TapDeleteMenuItemAndConfirm(
             _session.Settings.QaLoginTeamEmail,
             _session.Settings.QaLoginTeamPassword,
-            "ProfileMenu_Team_DeleteAccount");
+            "ProfileMenu_DeleteAccount");
         AssertReturnedToLoginPage();
     }
 
@@ -150,7 +155,7 @@ public sealed class DeleteAccountSmokeTests : SmokeTestBase, IClassFixture<UiTes
         TapDeleteMenuItemAndConfirm(
             _session.Settings.QaLoginTrainerEmail,
             _session.Settings.QaLoginTrainerPassword,
-            "ProfileMenu_Trainer_DeleteAccount");
+            "ProfileMenu_DeleteAccount");
         AssertReturnedToLoginPage();
     }
 }

@@ -50,11 +50,106 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
         AssertSubmitEnabledState(true);
     }
 
+    [Under18CheckFact]
+    [Trait("Area", "Registration")]
+    [Trait("Feature", "Under18Gate")]
+    public void Registration_Under18_Requires_Parent_Email()
+    {
+        SkipIfUnder18ChecksDisabled();
+
+        _session.RestartApp();
+        NavigateToRegistration();
+
+        Assert.True(_session.SelectRegistrationAccountType("Player"),
+            $"Could not select account type 'Player'.\n{_session.DumpVisibleElements()}");
+
+        EnterRegistrationFieldOrFail("FirstNameField", _session.Settings.QaPlayerFirstName);
+        EnterRegistrationFieldOrFail("LastNameField", _session.Settings.QaPlayerLastName);
+
+        Assert.True(_session.TryScrollToAccessibilityId("BirthdayPicker"));
+        _session.SetDatePickerYear("BirthdayPicker", DateTime.Today.AddYears(-12).Year);
+
+        Assert.True(_session.TryScrollToAccessibilityId("EmailField"));
+        EnterRegistrationFieldOrFail(
+            "EmailField",
+            BuildUniqueEmail(_session.Settings.QaPlayerEmail, "under18parent"));
+
+        _session.CloseSoftKeyboard();
+        Assert.True(_session.TryScrollToAccessibilityId("PasswordField"));
+        EnterRegistrationFieldOrFail("PasswordField", _session.Settings.QaPlayerPassword);
+        _session.CloseSoftKeyboard();
+
+        EnsureCheckboxState("UsagePolicyCheckbox", 0);
+        EnsureCheckboxState("PrivacyPolicyCheckbox", 1);
+        EnsureCheckboxState("CommunitySafetyPolicyCheckbox", 2);
+
+        Assert.True(_session.TryScrollToAccessibilityId("SubmitButton"));
+        _session.WaitForAccessibilityId("SubmitButton", 30).Click();
+
+        AssertParentEmailRequiredAlert();
+        EnterParentEmailPrompt();
+        WaitForUnder18RegistrationToContinue();
+    }
+
+    private void AssertParentEmailRequiredAlert()
+    {
+        var end = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText)
+             && (alertText.Contains("Parent Email Required", StringComparison.OrdinalIgnoreCase)
+              || alertText.Contains("Parent email is required for users under 18", StringComparison.OrdinalIgnoreCase))
+             && alertText.Contains("parent email", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Parent email required alert did not appear.\n{_session.DumpVisibleElements()}");
+    }
+
+    private void WaitForUnder18RegistrationToContinue()
+    {
+        var end = DateTime.UtcNow.AddSeconds(45);
+        while (DateTime.UtcNow < end)
+        {
+            var alertText = _session.GetVisibleAlertText();
+            if (!string.IsNullOrWhiteSpace(alertText))
+            {
+                if (alertText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                 || alertText.Contains("registered successfully", StringComparison.OrdinalIgnoreCase))
+                {
+                    _session.DismissAlert();
+                    Thread.Sleep(700);
+                    continue;
+                }
+
+                throw new Xunit.Sdk.XunitException($"Unexpected alert after parent email entry: {alertText}");
+            }
+
+            if (_session.IsAccessibilityIdPresent("ProfileSetupBirthdayPicker"))
+            {
+                return;
+            }
+
+            Thread.Sleep(500);
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Registration did not continue after entering parent email.\n{_session.DumpVisibleElements()}");
+    }
+
     [Fact]
     [Trait("Area", "Registration")]
     [Trait("AccountType", "Player")]
     public void Player_Registration_Allows_Qa_Credentials_Entry()
     {
+        try
+        {
         FillRegistration("Player", _session.Settings.QaPlayerFirstName, _session.Settings.QaPlayerLastName, _session.Settings.QaPlayerEmail, _session.Settings.QaPlayerPassword);
 
         Assert.True(WaitForPlayerProfileSetupOrFail(60), "Profile setup page did not appear.");
@@ -175,6 +270,11 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
         AssertScrolledTo("ProfilePlayerAge");
         var ageValue = _session.TryGetAccessibilityValue("ProfilePlayerAge", false) ?? string.Empty;
         Assert.Contains("12", ageValue, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            LogoutIfLoggedIn("ProfileMenu_Player_Logout");
+        }
     }
 
     private void WaitForPlayerProfileViewAfterBioSave(int timeoutSeconds = 90)
@@ -218,6 +318,8 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
     [Trait("AccountType", "Team")]
     public void Team_Registration_Allows_Qa_Credentials_Entry()
     {
+        try
+        {
         FillRegistration("Team", _session.Settings.QaTeamFirstName, _session.Settings.QaTeamLastName, _session.Settings.QaTeamEmail, _session.Settings.QaTeamPassword);
 
         _session.WaitForAccessibilityId("ProfileSetupTeamNameEntry", 60);
@@ -267,6 +369,12 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
 
     // ── Trainer E2E ──────────────────────────────────────────────────────────
 
+        finally
+        {
+            LogoutIfLoggedIn("ProfileMenu_Team_Logout");
+        }
+    }
+
     private void WaitForTeamProfileViewAfterSetup(int timeoutSeconds = 90)
     {
         var end = DateTime.UtcNow.AddSeconds(timeoutSeconds);
@@ -312,6 +420,8 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
     [Trait("AccountType", "Trainer")]
     public void Trainer_Registration_Allows_Qa_Credentials_Entry()
     {
+        try
+        {
         FillRegistration("Trainer", _session.Settings.QaTrainerFirstName, _session.Settings.QaTrainerLastName, _session.Settings.QaTrainerEmail, _session.Settings.QaTrainerPassword);
 
         _session.WaitForAccessibilityId("ProfileSetupTrainerBirthdayPicker", 60);
@@ -348,6 +458,12 @@ public sealed class RegistrationSmokeTests : SmokeTestBase, IClassFixture<UiTest
             $"Saved trainer pro team '{trainerProTeam}' was not visible on the Trainer profile page.\n{_session.DumpVisibleElements()}");
         Assert.True(_session.Driver.FindElements(MobileBy.AccessibilityId("SideMenuButton")).Count > 0,
             "ProfileViewPage SideMenuButton not found — Trainer registration E2E failed.");
+    }
+
+        finally
+        {
+            LogoutIfLoggedIn("ProfileMenu_Trainer_Logout");
+        }
     }
 
     private void WaitForTrainerProfileViewAfterSetup(int timeoutSeconds = 90)

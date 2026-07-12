@@ -30,6 +30,12 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
 {
     public TeamProfileSmokeTests(UiTestSession session) : base(session) { }
 
+    private static string TournamentTitle =>
+        Environment.GetEnvironmentVariable("QA_TOURNAMENT_TITLE") ?? "QA Tournament";
+
+    private static string TryOutDescription =>
+        Environment.GetEnvironmentVariable("QA_TRYOUT_DESCRIPTION") ?? "QA Try Out";
+
     // ── Shared helpers ────────────────────────────────────────────────────────
 
     /// <summary>
@@ -204,6 +210,14 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
     // ═══════════════════════════════════════════════════════════════════════════
     // 1. PROFILE CARD ELEMENTS
     // ═══════════════════════════════════════════════════════════════════════════
+
+    [Fact]
+    [Trait("Area", "TeamProfile")]
+    [Trait("Feature", "SeedData")]
+    public void Team_Creates_Qa_Tournament_TryOut_And_Cooperstown()
+    {
+        EnsureQaTeamFeatureSeedData(TournamentTitle, TryOutDescription);
+    }
 
     [Fact]
     [Trait("Area", "TeamProfile")]
@@ -413,6 +427,7 @@ public sealed class TeamProfileSmokeTests : SmokeTestBase, IClassFixture<UiTestS
             "ProfileMenu_Team_Tryouts",
             "ProfileMenu_Team_FindTrainer",
             "ProfileMenu_Team_Wallet",
+            "ProfileMenu_Team_Logout",
             "ProfileMenu_Team_DeleteAccount",
             "ProfileMenu_Team_AccountSettings",
             "ProfileMenu_Team_OtherApps"

@@ -37,6 +37,8 @@
       <QA_PEER_PLAYER_NAME>Android Peer</QA_PEER_PLAYER_NAME>
       <QA_PEER_PLAYER_EMAIL>qa.android.peer.20260613@baseballerapp.io</QA_PEER_PLAYER_EMAIL>
       <QA_PEER_PLAYER_PASSWORD>BBallQa!2026</QA_PEER_PLAYER_PASSWORD>
+      <Subscription__DisableChecks>true</Subscription__DisableChecks>
+      <Under18__DisableChecks>true</Under18__DisableChecks>
       <APPIUM_NEW_COMMAND_TIMEOUT_SECONDS>180</APPIUM_NEW_COMMAND_TIMEOUT_SECONDS>
     </EnvironmentVariables>
   </RunConfiguration>

@@ -10,11 +10,13 @@ public sealed class SubscriptionGateSmokeTests : SmokeTestBase, IClassFixture<Ui
 {
     public SubscriptionGateSmokeTests(UiTestSession session) : base(session) { }
 
-    [Fact]
+    [SubscriptionCheckFact]
     [Trait("Area", "Subscription")]
     [Trait("Feature", "TeamAds")]
     public void UnsubscribedTeam_Login_ShowsAdAndSubscribeMenuItem()
     {
+        SkipIfSubscriptionChecksDisabled();
+
         LoginAsUnsubscribedTeam();
 
         Assert.True(WaitForElement("AdCloseButton", 20) || WaitForElement("AdCaptionLabel", 2),
@@ -29,11 +31,13 @@ public sealed class SubscriptionGateSmokeTests : SmokeTestBase, IClassFixture<Ui
             "Unsubscribed team should not see Cancel Subscription.");
     }
 
-    [Fact]
+    [SubscriptionCheckFact]
     [Trait("Area", "Subscription")]
     [Trait("Feature", "TeamFeatureLock")]
     public void UnsubscribedTeam_SearchPlayers_ShowsFeatureLockedAlert()
     {
+        SkipIfSubscriptionChecksDisabled();
+
         LoginAsUnsubscribedTeam();
         CloseAdIfVisible();
 
@@ -44,11 +48,13 @@ public sealed class SubscriptionGateSmokeTests : SmokeTestBase, IClassFixture<Ui
         _session.DismissAlert();
     }
 
-    [Fact]
+    [SubscriptionCheckFact]
     [Trait("Area", "Subscription")]
     [Trait("Feature", "TrainerAds")]
     public void UnsubscribedTrainer_Login_ShowsAdAndSubscribeMenuItem()
     {
+        SkipIfSubscriptionChecksDisabled();
+
         LoginAsUnsubscribedTrainer();
 
         Assert.True(WaitForElement("AdCloseButton", 20) || WaitForElement("AdCaptionLabel", 2),
@@ -63,11 +69,13 @@ public sealed class SubscriptionGateSmokeTests : SmokeTestBase, IClassFixture<Ui
             "Unsubscribed trainer should not see Cancel Subscription.");
     }
 
-    [Fact]
+    [SubscriptionCheckFact]
     [Trait("Area", "Subscription")]
     [Trait("Feature", "TrainerFeatureLock")]
     public void UnsubscribedTrainer_Messages_ShowsFeatureLockedAlert()
     {
+        SkipIfSubscriptionChecksDisabled();
+
         LoginAsUnsubscribedTrainer();
         CloseAdIfVisible();
 

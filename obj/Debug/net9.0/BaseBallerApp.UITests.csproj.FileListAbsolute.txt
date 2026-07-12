@@ -106,3 +106,4 @@ C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBal
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\BaseBallerApp.UITests.pdb
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\BaseBallerApp.UITests.genruntimeconfig.cache
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\ref\BaseBallerApp.UITests.dll
+C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\appsettings.json

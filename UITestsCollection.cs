@@ -32,5 +32,8 @@ public class Collection09_Messaging { }
 [CollectionDefinition("09z-AppScreenShots", DisableParallelization = true)]
 public class Collection09z_AppScreenShots { }
 
+[CollectionDefinition("09zz-Logout", DisableParallelization = true)]
+public class Collection09zz_Logout { }
+
 [CollectionDefinition("10-DeleteAccount", DisableParallelization = true)]
 public class Collection10_DeleteAccount { }
