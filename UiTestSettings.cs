@@ -5,6 +5,11 @@ namespace BaseBallerApp.UITests;
 internal sealed class UiTestSettings
 {
     private static readonly Lazy<JsonElement?> AppSettings = new(LoadAppSettings);
+    private static readonly JsonDocumentOptions AppSettingsJsonOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
 
     public required Uri AppiumServerUri { get; init; }
     public required string PlatformName { get; init; }
@@ -57,9 +62,10 @@ internal sealed class UiTestSettings
             AppiumServerUri = new Uri(Get("APPIUM_SERVER_URL", "http://192.168.4.122:4723")),
             PlatformName = Get("IOS_PLATFORM_NAME", "iOS"),
             AutomationName = Get("IOS_AUTOMATION_NAME", "XCUITest"),
-            DeviceName = Get("IOS_DEVICE_NAME", "iPhone 17"),
-            PlatformVersion = Get("IOS_PLATFORM_VERSION", "26.1"),
-            Udid = GetOptional("IOS_UDID"),
+            DeviceName = Get("IOS_DEVICE_NAME", "dustin's iphone"),
+            PlatformVersion = Get("IOS_PLATFORM_VERSION", "26.5.2"),
+            Udid = GetOptional("IOS_UDID")
+                ?? "00008110-000119D21EF2201E",
             BundleId = Get("IOS_BUNDLE_ID", "com.baseballer.media"),
             AppPath = GetOptional("IOS_APP_PATH"),
             XcodeOrgId = GetOptional("IOS_XCODE_ORG_ID"),
@@ -170,14 +176,14 @@ internal sealed class UiTestSettings
             var appSettingsPath = Path.Combine(directory.FullName, "appsettings.json");
             if (File.Exists(appSettingsPath))
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(appSettingsPath));
+                using var doc = JsonDocument.Parse(File.ReadAllText(appSettingsPath), AppSettingsJsonOptions);
                 return doc.RootElement.Clone();
             }
 
             var siblingAppSettingsPath = Path.Combine(directory.FullName, "..", "appsettings.json");
             if (File.Exists(siblingAppSettingsPath))
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(siblingAppSettingsPath));
+                using var doc = JsonDocument.Parse(File.ReadAllText(siblingAppSettingsPath), AppSettingsJsonOptions);
                 return doc.RootElement.Clone();
             }
 

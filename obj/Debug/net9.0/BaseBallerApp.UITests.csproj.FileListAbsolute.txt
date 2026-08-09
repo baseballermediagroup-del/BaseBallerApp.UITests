@@ -1,5 +1,6 @@
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\testhost.dll
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\testhost.exe
+C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\appsettings.json
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\selenium-manager\linux\selenium-manager
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\selenium-manager\macos\selenium-manager
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\selenium-manager\windows\selenium-manager.exe
@@ -106,4 +107,3 @@ C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBal
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\BaseBallerApp.UITests.pdb
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\BaseBallerApp.UITests.genruntimeconfig.cache
 C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\obj\Debug\net9.0\ref\BaseBallerApp.UITests.dll
-C:\Users\leads\OneDrive\Documents\BaseBaller\BaseBallerApp\BaseBallerApp\BaseBallerApp.UITests\bin\Debug\net9.0\appsettings.json
